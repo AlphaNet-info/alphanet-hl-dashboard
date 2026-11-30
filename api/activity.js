@@ -5,7 +5,7 @@ module.exports = async function activity(req, res) {
     const key = process.env.ALPHANET_API_KEY;
     if (!key) return res.status(503).json({unavailable:true});
     const rows = new Map();
-    let since = '';
+    let since = '2026-10-01 00:00:00';
     for (let page = 0; page < 50; page++) {
       const url = new URL('https://trades.alphanet.global/api/internal/v1/deployments');
       url.searchParams.set('limit','1000');
