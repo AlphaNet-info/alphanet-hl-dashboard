@@ -31,7 +31,7 @@
     "deployments_path": "/internal/v1/deployments",
     "strategies_path": "/internal/v1/strategies",
     "auth_header": "Internal-API-Key",
-    "since_start": "2026-10-01 14:28:59",
+    "since_start": "2026-10-01 00:00:00",
     "limit": 1000,
     "fields": {},
     "strategy_fields": {}

@@ -35,7 +35,7 @@ jobs:
         run: |
           git config user.name "hl-data-bot"
           git config user.email "hl-data-bot@users.noreply.github.com"
-          git add data/
+          git add data/ pipeline/watchlist.json
           if git diff --cached --quiet; then echo "无变化"; exit 0; fi
           git commit -m "data: $(date -u +%Y-%m-%d) 每日更新"
           git push

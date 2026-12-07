@@ -15,7 +15,7 @@ CANDIDATES = {
     "coin": ["asset", "symbol", "coin", "token", "market", "pair", "instrument"],
     "strategy": ["strategyName", "strategy.name", "strategy_name", "strategy", "name", "strategyId", "strategy_id"],
     "family": ["strategyFamily", "family", "category", "strategy.family", "strategyCategory", "group", "series"],
-    "usdc": ["usdcAmount", "usdc", "allocatedUsdc", "deployedUsdc", "deployAmount", "amount", "allocation", "capital",
+    "usdc": ["amountUsdc", "usdcAmount", "usdc", "allocatedUsdc", "deployedUsdc", "deployAmount", "amount", "allocation", "capital",
              "principal", "investAmount", "totalUsdc", "totalDeployed", "deployed", "aum", "tvl", "allocatedCapital"],
     "start": ["startAt", "startTime", "start", "createdAt", "created_at", "start_at"],
     "stop": ["stopAt", "stopTime", "stop", "endAt", "stop_at", "end_at"],

@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 STARTED=$(date +%s)
+python3 pipeline/discover.py
 WL=pipeline/watchlist.json
 RAW=$(mktemp -t hlraw.XXXXXX.json)
 PREV=data/addr_daily.json

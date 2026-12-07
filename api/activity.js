@@ -1,4 +1,3 @@
-const watch = new Set(require('../data/meta.json').addresses.map(row => row.addr.toLowerCase()));
 module.exports = async function activity(req, res) {
   if (req.method !== 'GET') return res.status(405).end();
   try {
@@ -16,11 +15,12 @@ module.exports = async function activity(req, res) {
       if (!Array.isArray(data?.items) || typeof data.hasMore !== 'boolean') throw Error();
       for (const item of data.items) {
         const wallet = String(item.wallet).toLowerCase();
-        if (watch.has(wallet)) rows.set(item.id,{wallet,strategy:item.strategy,asset:item.asset,amount:item.amountUsdc,start:item.startAt,stop:item.stopAt,reason:item.stopReason,status:item.status});
+        if (!item.id || !/^0x[0-9a-f]{40}$/.test(wallet)) throw Error();
+        rows.set(item.id,{id:item.id,wallet,strategy:item.strategy,asset:item.asset,amount:item.amountUsdc,start:item.startAt,stop:item.stopAt,reason:item.stopReason,status:item.status});
       }
       if (!data.hasMore) {
         res.setHeader('Cache-Control','public, s-maxage=45');
-        return res.json({at:Date.now(),rows:[...rows.values()]});
+        return res.json({scope:'all',at:Date.now(),rows:[...rows.values()]});
       }
       if (!data.nextSince || data.nextSince === since) throw Error();
       since = data.nextSince;
