@@ -7,6 +7,7 @@
 输出 data/client_cards.json；没有密钥时保留现有文件不动。
 用法：python3 pipeline/client_cards.py --data data [--snapshot 内部接口快照.json]
 """
+import urllib.error
 import argparse, datetime as dt, json, math, os, sys, time, urllib.parse, urllib.request
 from collections import defaultdict
 
@@ -22,10 +23,10 @@ def http_json(url, body=None, headers=None, tries=6):
     for i in range(tries):
         try:
             return json.load(urllib.request.urlopen(urllib.request.Request(url, data=data, headers=h), timeout=30))
-        except Exception:
+        except Exception as e:
             if i == tries - 1:
                 raise
-            time.sleep(1.5 * (i + 1))
+            time.sleep(min(90, 10 * 2**i) if isinstance(e, urllib.error.HTTPError) and e.code == 429 else 1.5 * (i + 1))
 
 
 def hl(body):
@@ -77,9 +78,6 @@ def paged(kind, wallet, start_ms, page_size, max_pages):
 
 def card(wallet, deps, curves, now):
     st = hl({'type': 'clearinghouseState', 'user': wallet})
-    pf = dict(hl({'type': 'portfolio', 'user': wallet}))
-    av = (pf.get('day') or {}).get('accountValueHistory') or []
-    assets = float(av[-1][1]) if av else float(st['marginSummary']['accountValue'])
     upnl = {p['position']['coin']: float(p['position']['unrealizedPnl']) for p in st.get('assetPositions', [])}
     start_ms = min(d['startAt'] for d in deps) * 1000
     fills = paged('userFillsByTime', wallet, start_ms, 2000, 10)
@@ -130,7 +128,7 @@ def card(wallet, deps, curves, now):
     total = sum(r['net'] for r in rows)
     return {
         'addr': wallet, 'total_pnl': round(total, 2), 'return_pct': round(total / peak, 6) if peak else None,
-        'unrealized': round(sum(r['unrealized'] or 0 for r in rows), 2), 'assets': round(assets, 2),
+        'unrealized': round(sum(r['unrealized'] or 0 for r in rows), 2),
         'active': sum(r['status'] == 'active' for r in rows), 'withdrawn': sum(r['status'] != 'active' for r in rows),
         'partial': any(r['realized'] is None for r in rows), 'rows': rows,
     }
