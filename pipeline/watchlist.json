@@ -109,6 +109,26 @@
       "added": "2026-12-07",
       "addr": "0x8f1319134a08bd2d08e757da3071a990de2db187",
       "label": "#22 0x8F13…B187"
+    },
+    {
+      "addr": "0x7fa46dd816a4f288901c3c2af961bf0051300eae",
+      "added": "2026-12-07",
+      "label": "#23 0x7fa4…0eae"
+    },
+    {
+      "addr": "0x80fefdaa157014e372ae39acbc6fd15e8e1a0687",
+      "added": "2026-12-07",
+      "label": "#24 0x80fe…0687"
+    },
+    {
+      "addr": "0x856b8f891e82c9c3cd1e91723becd1f3e3387777",
+      "added": "2026-12-07",
+      "label": "#25 0x856b…7777"
+    },
+    {
+      "addr": "0x88718f44d2769b9efc0d2384e350c278049127a1",
+      "added": "2026-12-07",
+      "label": "#26 0x8871…27a1"
     }
   ],
   "alerts": {
