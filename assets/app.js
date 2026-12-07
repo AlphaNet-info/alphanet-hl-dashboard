@@ -3,7 +3,7 @@
 'use strict';
 
 const API = 'https://api.hyperliquid.xyz/info';
-const FILES = ['meta', 'daily_total', 'addr_daily', 'addr_summary', 'positions', 'alerts', 'alert_rules', 'coin_daily', 'exposure_daily', 'health', 'run_log', 'strategies', 'deployments', 'strategy_catalog', 'client_cards', 'names'];
+const FILES = ['meta', 'daily_total', 'addr_daily', 'addr_summary', 'positions', 'alerts', 'alert_rules', 'coin_daily', 'exposure_daily', 'health', 'run_log', 'strategies', 'deployments', 'strategy_catalog', 'client_cards', 'names', 'activity-baseline'];
 const VIEWS = {
   overview: { t: '公司总览', s: '公司整体经营：资金规模、盈亏、交易量与成本' },
   weekly:   { t: '周报 / 月报', s: '按 ISO 周（周一至周日）与自然月汇总，UTC 口径' },
@@ -437,7 +437,8 @@ function vWeekly() {
   const days = new Set(sel.days);
   const A = Object.values(aggAddr(sel.days)).sort((a, b) => b.pnl - a.pnl);
   const C = aggCoin(sel.days).sort((a, b) => b.volume - a.volume);
-  const prevW = W[W.indexOf(sel) + 1];
+  const prior = W[W.indexOf(sel) + 1];
+  const prevW = sel.complete && prior?.complete ? prior : null;
   const D = S.dt.filter(r => days.has(r.day));
   const cols = [
     { k: 'key', t: '周', f: r => `<b>${r.key}</b>${r.status ? ` <span class="chip mute">${r.status}</span>` : ''}` },
@@ -449,30 +450,65 @@ function vWeekly() {
     { k: 'realized', t: '已实现', n: 1, f: r => sp(r.realized) },
     { k: 'fees', t: '手续费', n: 1, f: r => usd(r.fees) },
     { k: 'funding', t: '资金费', n: 1, f: r => sp(r.funding) },
-    { k: 'net_flow', t: '净流入', n: 1, f: r => sp(r.net_flow) },
+    { k: 'net_flow', t: '推算净流入', n: 1, f: r => sp(r.net_flow) },
     { k: 'end_eq', t: '期末资金', n: 1, f: r => usd(r.end_eq) },
     { k: 'end_dep', t: '期末部署', n: 1, v: r => depOn(r.days[r.days.length - 1]), f: r => depCell(depOn(r.days[r.days.length - 1])) },
     { k: 'active', t: '活跃地址', n: 1 },
     { k: 'win', t: '盈/亏天', n: 1, f: r => `<span class="pos">${r.win}</span>/<span class="neg">${r.loss}</span>` },
   ];
   const mcols = cols.filter(c => !['start'].includes(c.k)).map(c => c.k === 'key' ? { ...c, t: '月份' } : c);
-  const d = (a, b) => b ? (b ? a / b - 1 : null) : null;
+  const snap = S.D['activity-baseline'];
+  const events = [];
+  const hasHistory = snap?.scope === 'all' && Array.isArray(snap.rows);
+  for (const r of hasHistory ? snap.rows : []) {
+    for (const [kind, ts] of [['新部署', r.start], [r.reason === 'manual' ? '手动取消' : '其他结束', r.stop]]) {
+      if (!ts || ts * 1000 > snap.at) continue;
+      const time = new Date(ts * 1000).toISOString();
+      if (days.has(time.slice(0, 10))) events.push({ ...r, kind, time: time.slice(0, 16).replace('T', ' ') });
+    }
+  }
+  const starts = events.filter(e => e.kind === '新部署');
+  const customers = new Map();
+  for (const r of A) {
+    const owner = S.customerByAddr[r.addr.toLowerCase()];
+    const key = owner || r.addr;
+    if (!customers.has(key)) customers.set(key, { name: owner?.name || nmOf(r.addr) || short(r.addr), pnl: 0, wallets: [] });
+    const c = customers.get(key); c.pnl += r.pnl; c.wallets.push(r.addr);
+  }
+  const clients = [...customers.values()].sort((a,b) => b.pnl-a.pnl);
+  const picks = [clients[0]?.pnl > 0 && ('盈利最多：' + esc(clients[0].name) + ' ' + sp(clients[0].pnl, usdFull)),
+    clients.at(-1)?.pnl < 0 && ('亏损最多：' + esc(clients.at(-1).name) + ' ' + sp(clients.at(-1).pnl, usdFull))].filter(Boolean);
+  const picker = '<label>报告周 <select id="report-week">' + W.map(w => `<option value="${w.key}" ${w === sel ? 'selected' : ''}>${w.start} 至 ${w.end} · ${w.status || '完整周'}</option>`).join('') + '</select></label>';
+  const eventHint = hasHistory ? `新增 ${starts.length} 笔（本金 ${usdFull(sum(starts,e=>e.amount))}）；结束 ${events.length-starts.length} 笔，其中手动取消 ${events.filter(e=>e.kind==='手动取消').length} 笔。` : '部署历史暂不可用。';
   const html = `
-  ${card('周度汇总', '点击某一周查看当周详情', table('wk', cols, W, { click: 'key', selKey: 'key' }))}
-  <div class="sec-t">${sel.key} · ${sel.start} ~ ${sel.end}${sel.status ? `（${sel.status}）` : ''}</div>
+  ${card('每周运营报告', `${sel.days[0]} 至 ${sel.days.at(-1)} UTC · 已收录 ${days.size}/7 天`, `
+    <div class="toolbar">${picker}</div>
+    <p>账户权益从 <b>${usdFull(sel.start_eq)}</b> 变为 <b>${usdFull(sel.end_eq)}</b>，变动 ${sp(sel.end_eq-sel.start_eq, usdFull)}。其中官方盈亏 ${sp(sel.pnl, usdFull)}，推算净流入 ${sp(sel.net_flow, usdFull)}。</p>
+    <p>${eventHint}</p><p>${picks.join('；')}</p>`)}
   <div class="kpis">
-    ${kpi('周交易量', usd(sel.volume), prevW ? `环比 ${spp(d(sel.volume, prevW.volume), 1)}` : '')}
+    ${kpi('周交易量', usd(sel.volume), prevW ? `环比 ${spp(sel.vol_chg, 1)}` : '')}
     ${kpi('周官方盈亏', sp(sel.pnl), `收益率 ${spp(sel.ret)}${prevW ? ` · 上周 ${sp(prevW.pnl)}` : ''}`)}
     ${kpi('资金变动', sp(sel.end_eq - sel.start_eq), `期初 ${usd(sel.start_eq)} → 期末 ${usd(sel.end_eq)}`)}
     ${depKpi(depOn(sel.days[sel.days.length - 1]), `期初 ${usd(depOn(sel.days[0]))} → 期末 ${usd(depOn(sel.days[sel.days.length - 1]))}`)}
-    ${kpi('净流入', sp(sel.net_flow), '入金 − 出金')}
+    ${kpi('推算净流入', sp(sel.net_flow), '权益变化减去官方盈亏')}
     ${kpi('活跃地址', `${sel.active} / ${S.addrs.length}`, prevW ? `上周 ${prevW.active}` : '')}
     ${kpi('手续费', usd(sel.fees), `${(sel.volume ? sel.fees / sel.volume * 1e4 : 0).toFixed(2)} bps`)}
   </div>
   <div class="grid g2">
+    ${card('账户权益走势','期初及每日收盘（UTC）', chartBox('wk-equity','short'))}
+    ${card('每日官方盈亏','按完整交易日统计', chartBox('wk-profit','short'))}
+  </div>
+  ${card('策略部署变动', hasHistory ? '按实际发生时间（UTC）；本金为部署时金额。记录更新至 ' + new Date(snap.at).toISOString().slice(0,16).replace('T',' ') + ' UTC' : '', hasHistory ? table('wk-events', [
+    {k:'time',t:'时间'}, {k:'kind',t:'变动'}, {k:'wallet',t:'客户 / 钱包',f:r=>`<a href="#address/${esc(r.wallet)}">${esc(S.customerByAddr[r.wallet.toLowerCase()]?.name || nmOf(r.wallet))} ${esc(short(r.wallet))}</a>`},
+    {k:'strategy',t:'策略'},{k:'asset',t:'币种'},{k:'amount',t:'部署本金',n:1,v:r=>+r.amount,f:r=>usdFull(+r.amount)}
+  ],events,{sort:'time',scroll:true,empty:'本周无部署变动'}) : '部署历史暂不可用')}
+  ${card('客户盈亏贡献','同一客户已确认的钱包合并；未确认归属的钱包单列。',table('wk-clients',[
+    {k:'name',t:'客户'},{k:'wallets',t:'钱包',f:r=>r.wallets.map(a=>`<a href="#address/${esc(a)}">${esc(short(a))}</a>`).join(' · ')},{k:'pnl',t:'官方盈亏',n:1,f:r=>sp(r.pnl,usdFull)}
+  ],clients,{sort:'pnl',scroll:true}))}
+  <div class="grid g2">
     ${card('当周每日', '', table('wk-d', [
       { k: 'day', t: '日期' }, { k: 'volume', t: '交易量', n: 1, f: r => usd(r.volume) }, { k: 'pnl_day', t: '官方盈亏', n: 1, f: r => sp(r.pnl_day) },
-      { k: 'pnl_pct', t: '收益率', n: 1, f: r => spp(r.pnl_pct, 3) }, { k: 'net_flow', t: '净流入', n: 1, f: r => sp(r.net_flow) },
+      { k: 'pnl_pct', t: '收益率', n: 1, f: r => spp(r.pnl_pct, 3) }, { k: 'net_flow', t: '推算净流入', n: 1, f: r => sp(r.net_flow) },
       { k: 'active_addrs', t: '活跃地址', n: 1 }, { k: 'equity', t: '日终资金', n: 1, f: r => usd(r.equity) }, { k: 'dep', t: '部署金额', n: 1, v: r => depOn(r.day), f: r => depCell(depOn(r.day)) }], D, { sort: 'day', asc: true }))}
     ${card('当周币种', '按成交额排序', table('wk-c', [
       { k: 'coin', t: '币种', f: r => `<b>${esc(r.coin)}</b>` }, { k: 'volume', t: '交易量', n: 1, f: r => usd(r.volume) },
@@ -482,8 +518,13 @@ function vWeekly() {
     ${card('当周地址表现 · 盈利', '', table('wk-w', addrMiniCols(), A.filter(a => a.pnl > 0).slice(0, 8), { empty: '无' }))}
     ${card('当周地址表现 · 亏损', '', table('wk-l', addrMiniCols(), A.filter(a => a.pnl < 0).reverse().slice(0, 8), { empty: '无' }))}
   </div>
+  ${card('历史周对比', '点击查看当周报告', table('wk', cols, W, { click: 'key' }))}
   ${card('月度汇总', '自然月（UTC）', table('mo', mcols, M))}`;
   const after = () => {
+    $('#report-week').onchange = e => { S.week = e.target.value; render(); };
+    const labels = D.map(r=>shortDay(r.day)), pnl = D.map(r=>r.pnl_day);
+    mk('wk-equity','line',['期初',...labels],[lineDs('账户权益',[sel.start_eq,...D.map(r=>r.equity)],css('--s1'),true)],{zero:false});
+    mk('wk-profit','bar',labels,[{...barDs('官方盈亏',pnl),backgroundColor:pnColors(pnl)}]);
     document.querySelectorAll('[data-tbl="wk"] tbody tr').forEach(tr => tr.onclick = () => { S.week = tr.dataset.id; render(); });
   };
   return [html, after];
