@@ -32,10 +32,10 @@ def hl(body):
     return http_json(HL, body)
 
 
-def internal(cfg, key):
+def internal(cfg, key, watch):
     base = cfg['base_url'].rstrip('/')
     hdr = {cfg.get('auth_header', 'Internal-API-Key'): key}
-    deps, since = [], '2026-01-01 00:00:00'
+    deps, since = [], '2026-10-01 00:00:00'
     for _ in range(50):
         q = urllib.parse.urlencode({'since': since, 'limit': 1000})
         r = http_json(f'{base}/internal/v1/deployments?{q}', headers=hdr)['data']
@@ -45,7 +45,7 @@ def internal(cfg, key):
         since = r['nextSince']
     seen, uniq = set(), []
     for d in deps:
-        if d['id'] not in seen:
+        if d['wallet'].lower() in watch and d['id'] not in seen:
             seen.add(d['id']); uniq.append(d)
     curves = {}
     for d in uniq:
@@ -53,7 +53,7 @@ def internal(cfg, key):
             r = http_json(f"{base}/internal/v1/deployment-curve?deploymentId={urllib.parse.quote(d['id'])}", headers=hdr)
             curves[d['id']] = [[p['timeStamp'], p['roi']] for p in (r.get('data') or {}).get('daily') or []]
         except Exception:
-            curves[d['id']] = []
+            raise RuntimeError('部署收益曲线读取失败')
         time.sleep(0.05)
     return uniq, curves
 
@@ -141,6 +141,7 @@ def main():
     ap.add_argument('--data', default='data')
     ap.add_argument('--snapshot', help='内部接口快照 JSON（{deployments, curves}），不填则用 ALPHANET_API_KEY 实时拉取')
     a = ap.parse_args()
+    summary = {r['addr'].lower():r for r in json.load(open(os.path.join(a.data,'addr_summary.json')))}
     if a.snapshot:
         snap = json.load(open(a.snapshot))
         deps, curves = snap['deployments'], snap['curves']
@@ -148,21 +149,25 @@ def main():
     else:
         key = os.environ.get('ALPHANET_API_KEY')
         if not key:
-            print('client_cards: 未配置 ALPHANET_API_KEY，保留现有 client_cards.json'); return
+            raise SystemExit('客户卡片未更新：缺少部署接口配置')
         cfg = json.load(open(os.path.join(HERE, 'strategies.json')))['api']
-        deps, curves = internal(cfg, key)
+        deps, curves = internal(cfg, key, summary)
         src = 'api'
     by = defaultdict(list)
     for d in deps:
-        by[d['wallet']].append(d)
+        if d['wallet'].lower() in summary: by[d['wallet'].lower()].append(d)
     now = dt.datetime.now(BJ)
     cards, errs = [], []
     for w, ds in by.items():
         try:
-            cards.append(card(w, ds, curves, now))
+            c = card(w, ds, curves, now)
+            c.update(assets=summary[w]['equity_now'], wallet_pnl=summary[w]['pnl_period'], wallet_snapshot=summary[w]['snapshot_at'])
+            cards.append(c)
         except Exception as e:
             errs.append(f'{w}: {e}')
         time.sleep(0.4)
+    if errs or not cards:
+        raise RuntimeError(f'未发布不完整客户卡片：{errs}')
     cards.sort(key=lambda c: -c['assets'])
     out = {'generated_at': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'source': src, 'errors': errs, 'cards': cards}
     json.dump(out, open(os.path.join(a.data, 'client_cards.json'), 'w'), ensure_ascii=False, separators=(',', ':'))

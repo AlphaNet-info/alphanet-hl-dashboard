@@ -821,11 +821,11 @@ function ccCard(c, asof) {
     ${customer ? `<div class="cc-c">Client deposit (all ${customer.addresses.length} linked wallets): ${usdFull(customer.deposit_usd)}</div>` : ''}
     <div class="cc-tiles">
       <div class="cc-t1">
-        <div><div class="cc-l">Total PnL</div><div class="cc-v ${ccT(c.total_pnl)}">${ccN(c.total_pnl)}</div></div>
+        <div><div class="cc-l">策略部署合计盈亏</div><div class="cc-v ${ccT(c.total_pnl)}">${ccN(c.total_pnl)}</div></div>
         <div><div class="cc-l">Return %</div><div class="cc-v ${ccT(c.return_pct, 1)}">${ret}</div></div>
         <div><div class="cc-l">Unrealized PnL</div><div class="cc-v ${ccT(c.unrealized)}">${ccN(c.unrealized)}</div></div>
       </div>
-      <div class="cc-t2"><div class="cc-l">Total Assets</div><div class="cc-v">${Math.round(c.assets).toLocaleString('en-US')}</div><div class="cc-s">USDC · incl. PnL · Hyperliquid account value</div></div>
+      <div class="cc-t2"><div class="cc-l">钱包资产（日报快照）</div><div class="cc-v">${usdFull(c.assets)}</div><div class="cc-s">钱包全期官方盈亏：${ccN(c.wallet_pnl)} · ${esc(c.wallet_snapshot || "")}</div></div>
     </div>
     <div class="cc-c">${c.rows.length} combos (${c.active} active · ${c.withdrawn} withdrawn)</div>
     <div class="cc-tw"><table><thead><tr><th class="st">Status</th><th class="l">Strategy</th><th>Symbol</th><th>Net PnL</th><th>Realized</th><th>Fees</th><th>Funding</th><th>Unrealized</th><th>Daily PnL</th><th>USDC</th><th>Days</th><th>Deploy</th><th>Withdraw</th><th>Win Rate</th></tr></thead><tbody>${rows}</tbody></table></div>

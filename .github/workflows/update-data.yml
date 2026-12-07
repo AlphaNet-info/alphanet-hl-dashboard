@@ -28,6 +28,7 @@ jobs:
           python-version: "3.12"
       - name: 抓取并生成 data/
         env:
+          ALPHANET_API_KEY: ${{ secrets.ALPHANET_API_KEY }}
           FULL: ${{ github.event.inputs.full || '0' }}
         run: bash pipeline/run.sh
       - name: 提交数据（推送后 Vercel 自动部署）
