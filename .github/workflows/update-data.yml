@@ -2,7 +2,7 @@ name: 每日更新数据
 
 on:
   schedule:
-    - cron: "7 0 * * *"   # 每天 00:07 UTC（北京时间 08:07）
+    - cron: "23 0,3,6,9,12,15,18,21 * * *"   # 每三小时检查是否缺少上一 UTC 日的日报
   workflow_dispatch:
     inputs:
       full:
@@ -23,15 +23,32 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 检查最近完整日报
+        id: freshness
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PYTHON'
+          import datetime as dt, json, os
+          yesterday = (dt.datetime.now(dt.timezone.utc).date() - dt.timedelta(days=1)).isoformat()
+          with open('data/daily_total.json') as f:
+              current = any(r['day'] == yesterday and not r.get('partial') for r in json.load(f))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              print('collect=' + str(os.environ['EVENT'] != 'schedule' or not current).lower(), file=f)
+          PYTHON
       - name: 抓取并生成 data/
+        if: steps.freshness.outputs.collect == 'true'
         env:
           ALPHANET_API_KEY: ${{ secrets.ALPHANET_API_KEY }}
           FULL: ${{ github.event.inputs.full || '0' }}
         run: bash pipeline/run.sh
       - name: 提交数据（推送后 Vercel 自动部署）
+        if: steps.freshness.outputs.collect == 'true'
         run: |
           git config user.name "hl-data-bot"
           git config user.email "hl-data-bot@users.noreply.github.com"

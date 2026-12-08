@@ -35,7 +35,7 @@
    然后点 Deploy。
 3. 建议在 Vercel 项目的 **Settings → Deployment Protection** 里开启 Vercel Authentication 或 Password Protection。看板包含资金和持仓数据，默认是公开链接。
 4. 在 GitHub 仓库的 **Settings → Actions → General → Workflow permissions** 中选择 **Read and write permissions**。工作流需要把数据提交回仓库。
-5. 到 **Actions → 每日更新数据 → Run workflow** 手动跑一次，确认成功。之后它会在每天 00:07 UTC（北京时间 08:07）自动运行。
+5. 到 **Actions → 每日更新数据 → Run workflow** 手动跑一次，确认成功。之后它会在每三小时的第 23 分钟（UTC 00:23 起）检查上一完整 UTC 日的日报；缺失才补采，手动运行始终采集。
 
 不用 GitHub 的话，也可以在本地运行 `bash pipeline/run.sh`，再执行 `vercel --prod`。
 

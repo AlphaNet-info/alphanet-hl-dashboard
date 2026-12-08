@@ -969,7 +969,7 @@ function vDevops() {
   const failed = (H.checks || []).filter(c => !c.ok);
   const crit = failed.filter(c => c.level === '严重').length, warn = failed.filter(c => c.level === '警告').length;
   const overall = H.status === 'failed' || crit || fresh === 'crit' ? ['crit', '异常', 'var(--neg)'] : warn || fresh === 'warn' ? ['warn', '需关注', 'var(--warn)'] : ['ok', '健康', 'var(--pos)'];
-  const next = (() => { const n = new Date(); const t = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 0, 7)); if (t <= n) t.setUTCDate(t.getUTCDate() + 1); return t; })();
+  const next = (() => { const n = new Date(); const t = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), Math.floor(n.getUTCHours() / 3) * 3, 23)); if (t <= n) t.setUTCHours(t.getUTCHours() + 3); return t; })();
   const F = H.fetch || {};
   const files = Object.entries(H.files || {}).map(([n, f]) => ({ n, ...f }));
   const days = rangeDays();
@@ -977,7 +977,7 @@ function vDevops() {
   const html = `
   <div class="card"><div class="status-hero" style="color:${overall[2]}"><span class="status-dot"></span>
     <div style="color:var(--text)"><div style="font-size:18px;font-weight:650">数据管道 ${overall[1]}</div>
-    <div class="muted" style="font-size:13px">最近更新 ${H.generated_at ? bj(H.generated_at) + '（' + ago(H.generated_at) + '）' : '未知'} · 最后数据日 ${H.last_day || '—'} · 下次计划 ${bj(next.toISOString())}</div></div>
+    <div class="muted" style="font-size:13px">最近更新 ${H.generated_at ? bj(H.generated_at) + '（' + ago(H.generated_at) + '）' : '未知'} · 最后数据日 ${H.last_day || '—'} · 下次计划检查 ${bj(next.toISOString())}</div></div>
     <div style="margin-left:auto"><button class="btn" id="probe-btn">探测 API</button></div></div>
     <div id="probe-out" class="note"></div></div>
   <div class="kpis">
@@ -993,7 +993,7 @@ function vDevops() {
   </div>
   <div class="grid g2">
     ${card('数据质量检查', '每次运行后由 pipeline/extras.py 生成', `<div class="checks">${(H.checks || []).map(c => `<div class="check"><span class="ic ${c.ok ? 'ok' : LV[c.level]}">${c.ok ? '✓' : '!'}</span><div><div>${esc(c.name)} ${c.ok ? '' : chip(c.level)}</div><div class="d">${esc(c.detail)}</div></div></div>`).join('') || '<div class="empty">无 health.json</div>'}</div>`)}
-    ${card('运行记录', '最近 90 次（GitHub Actions 每日 00:07 UTC）', chartBox('dv-run', 'short') + table('dv-log', [{ k: 'at', t: '时间', f: r => bj(r.at) },
+    ${card('运行记录', '最近 90 次（每三小时检查缺日，已更新则跳过）', chartBox('dv-run', 'short') + table('dv-log', [{ k: 'at', t: '时间', f: r => bj(r.at) },
       { k: 'status', t: '状态', f: r => r.status === 'ok' ? chip('通过', '成功') : chip('严重', '失败') }, { k: 'last_day', t: '数据日' },
       { k: 'duration_s', t: '耗时', n: 1, f: r => r.duration_s + ' s' }, { k: 'calls', t: '调用', n: 1 }, { k: 'fills', t: '成交', n: 1, f: r => int(r.fills) },
       { k: 'failed_checks', t: '未通过', f: r => `<span class="muted">${esc((r.failed_checks || []).join('、') || '—')}</span>` }], LOG, { limit: 10 }))}
@@ -1327,7 +1327,7 @@ function banners() {
   if (H.generated_at && (Date.now() - Date.parse(H.generated_at)) / 36e5 > 26) b.push(`<div class="bn warn"><b>⚠ 数据已过期</b><span>最近一次更新是 ${ago(H.generated_at)}，请到「运维监控」检查 GitHub Actions 运行状态。</span></div>`);
   if (H.status === 'failed') b.push(`<div class="bn crit"><b>✕ 数据检查未通过</b><span>${esc((H.checks || []).filter(c => !c.ok && c.level === '严重').map(c => c.name + '：' + c.detail).join('；'))}</span></div>`);
   if (crit.length && ['overview', 'risk'].includes(S.view)) b.push(`<div class="bn crit"><b>! ${crit.length} 条严重提醒</b><span>${crit.map(a => `<a href="#address/${a.addr}">${esc(a.label)}</a> ${esc(a.message)}`).join('；')}</span></div>`);
-  if (S.live && !S.live.errs.length) b.push(`<div class="bn info"><b>● 实时数据 ${bj(S.live.at).slice(11)}</b><span>已更新：账户资金、持仓、浮动盈亏、杠杆、近 24 小时盈亏与交易量。每日图表、日度盈亏和风险提醒仍为每天 08:07 的数据。</span></div>`);
+  if (S.live && !S.live.errs.length) b.push(`<div class="bn info"><b>● 实时数据 ${bj(S.live.at).slice(11)}</b><span>已更新：账户资金、持仓、浮动盈亏、杠杆、近 24 小时盈亏与交易量。每日图表、日度盈亏和风险提醒按已收录的完整 UTC 日统计。</span></div>`);
   if (S.live && S.live.errs.length) b.push(`<div class="bn warn"><b>实时拉取部分失败</b><span>${S.live.errs.length} 个地址失败，已使用快照数据代替。</span></div>`);
   $('#banner').innerHTML = b.join('');
 }
