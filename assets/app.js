@@ -1321,10 +1321,18 @@ function bindSort(root = document) {
   });
 }
 
+function missingDaily() {
+  const now = new Date(), eligible = now.getUTCHours() > 0 || now.getUTCMinutes() >= 45;
+  const expected = new Date(+now - 86400000).toISOString().slice(0, 10);
+  return eligible && S.days.length && S.days.at(-1) < expected ? expected : null;
+}
+
 function banners() {
   const b = [], H = S.D.health || {};
   const crit = S.alerts.filter(a => a.level === '严重');
-  if (H.generated_at && (Date.now() - Date.parse(H.generated_at)) / 36e5 > 26) b.push(`<div class="bn warn"><b>⚠ 数据已过期</b><span>最近一次更新是 ${ago(H.generated_at)}，请到「运维监控」检查 GitHub Actions 运行状态。</span></div>`);
+  const missing = missingDaily();
+  if (missing) b.push(`<div class="bn warn"><b>日报尚未更新</b><span>${missing}（UTC）的日报尚未发布，当前显示至 ${S.days.at(-1)}。新数据发布后本页会自动刷新。</span></div>`);
+  else if (H.generated_at && (Date.now() - Date.parse(H.generated_at)) / 36e5 > 26) b.push(`<div class="bn warn"><b>⚠ 数据已过期</b><span>最近一次更新是 ${ago(H.generated_at)}，请到「运维监控」检查 GitHub Actions 运行状态。</span></div>`);
   if (H.status === 'failed') b.push(`<div class="bn crit"><b>✕ 数据检查未通过</b><span>${esc((H.checks || []).filter(c => !c.ok && c.level === '严重').map(c => c.name + '：' + c.detail).join('；'))}</span></div>`);
   if (crit.length && ['overview', 'risk'].includes(S.view)) b.push(`<div class="bn crit"><b>! ${crit.length} 条严重提醒</b><span>${crit.map(a => `<a href="#address/${a.addr}">${esc(a.label)}</a> ${esc(a.message)}`).join('；')}</span></div>`);
   if (S.live && !S.live.errs.length) b.push(`<div class="bn info"><b>● 实时数据 ${bj(S.live.at).slice(11)}</b><span>已更新：账户资金、持仓、浮动盈亏、杠杆、近 24 小时盈亏与交易量。每日图表、日度盈亏和风险提醒按已收录的完整 UTC 日统计。</span></div>`);
@@ -1356,7 +1364,7 @@ function render(keepScroll) {
   const c = S.alerts.filter(a => a.level === '严重').length, w = S.alerts.filter(a => a.level === '警告').length;
   const nb = $('#nav-alerts'); nb.textContent = c || w || ''; nb.className = 'badge ' + (c ? 'crit' : 'warn');
   const failed = (H.checks || []).filter(x => !x.ok && x.level !== '提示').length;
-  const stale = H.generated_at && (Date.now() - Date.parse(H.generated_at)) / 36e5 > 26;
+  const stale = missingDaily() || H.generated_at && (Date.now() - Date.parse(H.generated_at)) / 36e5 > 26;
   const hb = $('#nav-health'); hb.textContent = H.status === 'failed' || stale ? '!' : failed ? failed : '✓'; hb.className = 'badge ' + (H.status === 'failed' || stale ? 'crit' : failed ? 'warn' : 'ok');
   $('#side-foot').innerHTML = `监控 <b>${S.addrs.length}</b> 个地址<br>更新 <b>${H.generated_at ? ago(H.generated_at) : '—'}</b><br>起始 <b>${S.D.meta?.since || '—'}</b>`;
   $('#foot').innerHTML = `数据来源：Hyperliquid 公开 API（userFillsByTime / userFunding / portfolio / clearinghouseState）。日期均为 UTC；官方盈亏取 portfolio 盈亏历史，包含持仓浮动盈亏变化。生成于 ${H.generated_at ? bj(H.generated_at) : '—'}。`;
