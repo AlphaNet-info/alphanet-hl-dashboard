@@ -1385,6 +1385,31 @@ function bindShell() {
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => S.charts.forEach(c => c.resize()), 150); });
 }
 
+// An open dashboard should follow new published snapshots without losing its route or selection.
+function watchPublishedData() {
+  let busy = false;
+  async function check() {
+    if (busy || document.hidden || S.liveBusy) return;
+    busy = true;
+    try {
+      const res = await fetch('data/meta.json?t=' + Date.now(), {cache:'no-store'});
+      if (!res.ok) return;
+      const meta = await res.json();
+      if (!(Date.parse(meta.generated_at) > (Date.parse(S.D.meta?.generated_at) || 0))) return;
+      const next = await loadAll();
+      if (FILES.some(f => next[f] == null) || next.health.generated_at !== next.meta.generated_at ||
+          next.meta.generated_at !== meta.generated_at || S.liveBusy) return;
+      if (S.live && Date.parse(S.live.at) <= Date.parse(next.meta.snapshot_at)) {
+        S.live = null;
+        $('#live-btn').textContent = '实时刷新';
+      }
+      prep(next); render(true);
+    } catch { /* Keep the last complete snapshot and retry on the next check. */ }
+    finally { busy = false; }
+  }
+  setInterval(check, 60000);
+  document.addEventListener('visibilitychange', check);
+}
 (async function init() {
   try { const t = localStorage.getItem('hl-theme'); if (t) document.documentElement.dataset.theme = t; const r = localStorage.getItem('hl-range'); if (r != null) S.range = +r; } catch {}
   bindShell();
@@ -1392,6 +1417,7 @@ function bindShell() {
   if (!D.daily_total) { $('#view').innerHTML = '<div class="bn crit">无法加载 data/daily_total.json。请先运行 <code>bash pipeline/run.sh</code> 生成数据。</div>'; return; }
   prep(D);
   render();
+  watchPublishedData();
   if (new URLSearchParams(location.search).has('live')) liveRefresh();
 })();
 })();
