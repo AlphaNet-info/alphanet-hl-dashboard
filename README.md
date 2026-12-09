@@ -37,6 +37,9 @@
 4. 在 GitHub 仓库的 **Settings → Actions → General → Workflow permissions** 中选择 **Read and write permissions**。工作流需要把数据提交回仓库。
 5. 到 **Actions → 每日更新数据 → Run workflow** 手动跑一次，确认成功。之后它会在每三小时的第 23 分钟（UTC 00:23 起）检查上一完整 UTC 日的日报；缺失才补采，手动运行始终采集。
 
+生产补检：维护 Mac 登录且唤醒时，用户 LaunchAgent `com.alphanet.hl-daily-check` 每 30 分钟执行 `pipeline/check_daily_backup.sh` 的安装副本（位于 `~/Library/Application Support/AlphaNet-HL/`）。00:45 UTC 后，若正式站与 main 同时缺昨日数据且没有在途更新，则使用本机 gh 已登录的 AlphaNet-info 身份触发同一工作流，不保存额外密钥。可用 `launchctl print gui/$(id -u)/com.alphanet.hl-daily-check` 核对注册、间隔和退出状态。若 main 已更新而正式站未跟上，应检查 Vercel 发布。
+
+
 不用 GitHub 的话，也可以在本地运行 `bash pipeline/run.sh`，再执行 `vercel --prod`。
 
 ## 本地预览
