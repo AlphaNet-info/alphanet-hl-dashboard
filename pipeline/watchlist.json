@@ -139,6 +139,16 @@
       "addr": "0x067a59aedd2a7b4b9bc58aa53bc97b193917d1a1",
       "added": "2026-12-23",
       "label": "#28 0x067a…d1a1"
+    },
+    {
+      "addr": "0x0e144ffacef0e88c8b66177f9a854c70b67aa44a",
+      "added": "2026-12-27",
+      "label": "#29 0x0e14…a44a"
+    },
+    {
+      "addr": "0x0f10a5e348405e1cb98244113844319ab6917664",
+      "added": "2026-12-27",
+      "label": "#30 0x0f10…7664"
     }
   ],
   "alerts": {
